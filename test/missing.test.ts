@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   componentFiles,
   gitSafe,
@@ -11,6 +11,7 @@ import {
   localComponents,
   missingFromOrg,
   packageDirOf,
+  realPath,
   type SourceLike,
 } from '../src/core/missing.js';
 
@@ -152,6 +153,42 @@ describe('git safety', () => {
       empty: 'no files found',
     });
     expect(renamedFrom).toHaveLength(1);
+  });
+
+  it('matches files reached through a symlink or another path to the repository', () => {
+    // macOS temp folders are symlinks (/var -> /private/var) and Windows ones can be 8.3 short names; git
+    // reports the real path, so the component's paths must be compared by their real location.
+    const dir = repo();
+    write(dir, ['lwc/old/old.js']);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'init');
+    const link = join(mkdtempSync(join(tmpdir(), 'scr-link-')), 'project');
+    symlinkSync(dir, link, 'junction');
+
+    const { safe, kept } = gitSafe(
+      [component('LightningComponentBundle', 'old', [join(link, 'lwc', 'old', 'old.js')])],
+      link,
+    );
+    expect(kept).toEqual([]);
+    expect(safe.map((c) => c.fullName)).toEqual(['old']);
+  });
+
+  it('resolves the real path of a file that does not exist yet through its parent', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scr-real-'));
+    const link = join(mkdtempSync(join(tmpdir(), 'scr-link-')), 'project');
+    symlinkSync(dir, link, 'junction');
+    expect(realPath(join(link, 'missing', 'file.txt'))).toBe(join(realPath(dir), 'missing', 'file.txt'));
+  });
+
+  it('keeps a path as given when no part of it can be resolved', () => {
+    const spy = vi.spyOn(realpathSync, 'native').mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+    try {
+      expect(realPath(join('nowhere', 'file.txt'))).toBe(resolve('nowhere', 'file.txt'));
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('throws outside a git repository', () => {
