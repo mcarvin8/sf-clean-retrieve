@@ -45,6 +45,10 @@ sf plugins install sf-clean-retrieve@x.y.z
 
 The plugin isn't signed, so `sf plugins install` asks you to confirm. To skip the prompt (for example on shared developer machines), add `sf-clean-retrieve` to `unsignedPluginAllowList.json` in your sf config folder.
 
+## VS Code extension
+
+Prefer to work in the editor? [SF Clean Retrieve for VS Code](https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-clean-retrieve-vscode) runs `sf clean retrieve` against your default org from the Command Palette. Install this plugin first; the extension calls it.
+
 ## Quick start
 
 ```bash
