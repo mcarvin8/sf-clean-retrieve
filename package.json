@@ -1,6 +1,6 @@
 {
   "name": "sf-clean-retrieve",
-  "description": "Salesforce CLI plugin: retrieve metadata and remove stale files from folder-based components (Experience Bundles, LWC, Aura, static resources) that the org no longer has.",
+  "description": "Salesforce CLI plugin that retrieves metadata without leaving stale files behind: removes renamed or deleted files from Experience Bundles, LWC, Aura and static resources, and optionally deletes whole components the org no longer has.",
   "version": "0.0.1",
   "dependencies": {
     "@oclif/core": "5.1.12",
