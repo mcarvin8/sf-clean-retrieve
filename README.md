@@ -6,64 +6,61 @@
 [![codecov](https://codecov.io/gh/mcarvin8/sf-clean-retrieve/graph/badge.svg)](https://codecov.io/gh/mcarvin8/sf-clean-retrieve)
 [![Mutation testing badge](https://img.shields.io/endpoint?style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fmcarvin8%2Fsf-clean-retrieve%2Fmain)](https://dashboard.stryker-mutator.io/reports/github.com/mcarvin8/sf-clean-retrieve/main)
 
-A Salesforce CLI plugin that retrieves metadata **without leaving stale files behind** in folder-based components.
+Retrieve Salesforce metadata without leaving stale files behind.
+
+`sf project retrieve start` writes what the org returns, but it doesn't clean up what the org no longer has. Rename a page in an Experience Builder site, delete a module from an LWC, or remove an image from a static resource, and the old file stays in your project. Developers commit it with their next retrieve, and it gets deployed again, sometimes undoing the change someone made in the org.
+
+`sf-clean-retrieve` runs the same retrieve and then removes those leftovers: files inside Experience Bundles, Digital Experiences, LWC, Aura and static resources that the org dropped, at any depth. With `--delete-missing`, it also deletes whole components the org no longer has, such as an LWC someone deleted, while keeping anything that's new local work.
+
+<!-- TABLE OF CONTENTS -->
+<details>
+  <summary>Table of Contents</summary>
+
+  - [Requirements](#requirements)
+  - [Install](#install)
+  - [Quick start](#quick-start)
+  - [Why stale files happen](#why-stale-files-happen)
+  - [How it works](#how-it-works)
+  - [Components the org no longer has](#components-the-org-no-longer-has)
+  - [What it never deletes](#what-it-never-deletes)
+  - [CLI Command Reference](#cli-command-reference)
+  - [Issues](#issues)
+  - [License](#license)
+</details>
+
+---
+
+## Requirements
+
+- [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli)
+- Node.js 22.22 or later
+- A Salesforce DX project and an authenticated org to retrieve from
+- `git` on the path, and a git repository, for `--delete-missing`
 
 ## Install
 
 ```bash
-sf plugins install sf-clean-retrieve
+sf plugins install sf-clean-retrieve@x.y.z
 ```
 
-The plugin is unsigned, so `sf` asks you to confirm the install. To skip the prompt, add `sf-clean-retrieve` to `unsignedPluginAllowList.json` in your sf config folder.
+The plugin isn't signed, so `sf plugins install` asks you to confirm. To skip the prompt (for example on shared developer machines), add `sf-clean-retrieve` to `unsignedPluginAllowList.json` in your sf config folder.
 
-## The problem
-
-`sf project retrieve start` writes the files the org returns, but it doesn't reliably remove local files that were renamed or removed in the org. The library behind it only compares the **top level** of a bundle's folder:
-
-- a stale file directly in the bundle folder is removed (e.g. `lwc/card/old.js`);
-- a stale **folder** that the org no longer has is removed;
-- a stale file **inside a folder that still exists** is kept. In an Experience Bundle that's every renamed or removed page under `views/`, `routes/`, `themes/` and similar, because those folders always exist. The same goes for nested files in static resources and LWC/Aura subfolders.
-
-Those leftover files then get committed and deployed again.
-
-## What `sf clean retrieve` does
-
-1. Retrieves the folder-based components you asked for into a **temporary folder**, to get the org's exact file list.
-2. Runs the **normal retrieve** into your project, exactly like `sf project retrieve start`.
-3. Deletes each local file in those bundles that **the org no longer has**, then any folders that leaves empty.
-
-Safety:
-
-- Nothing is deleted if either retrieve fails, or for components the org didn't return.
-- Files your `.forceignore` matches are never deleted.
-- Only files **inside** a folder-based component's folder are ever deleted: never whole components, never other files.
-- `--dry-run` lists what would be removed and changes nothing (only the temporary retrieve runs).
-
-Folder-based types include ExperienceBundle, DigitalExperienceBundle / DigitalExperience, LightningComponentBundle, AuraDefinitionBundle, StaticResource (folder resources) and the other bundle types in the metadata registry.
-
-## Usage
+## Quick start
 
 ```bash
-# Preview
+# 1. See what's stale in an Experience Builder site, without changing anything
 sf clean retrieve --target-org dev --metadata ExperienceBundle:Customer_Portal1 --dry-run
 
-# Retrieve and clean
+# 2. Retrieve it and remove the stale files
 sf clean retrieve --target-org dev --metadata ExperienceBundle:Customer_Portal1
-sf clean retrieve --target-org dev --manifest manifest/package.xml
-sf clean retrieve --target-org dev --source-dir force-app/main/default/lwc
-```
 
-| Flag | Description |
-|---|---|
-| `-o, --target-org` | Org to retrieve from (required). |
-| `-x, --manifest` | Retrieve the components in a package.xml. |
-| `-m, --metadata` | Metadata to retrieve, e.g. `ExperienceBundle:Customer_Portal1` or `LightningComponentBundle` (repeatable). |
-| `-d, --source-dir` | Retrieve the components in a local directory (repeatable). |
-| `-w, --wait` | Minutes to wait for each retrieve (default 33). |
-| `--delete-missing` | Also delete whole local components the org no longer has (see below). |
-| `--dry-run` | List what would be removed without changing the project. |
-| `--api-version` | API version for the retrieve. |
-| `--json` | Machine-readable result: `status`, `retrieved`, `removed` (project-relative paths), `deletedComponents`, `keptComponents`, `uncheckedTypes`, `warnings`. |
+# 3. Retrieve a manifest, and also delete components the org no longer has
+sf clean retrieve --target-org dev --manifest manifest/package.xml --delete-missing --dry-run
+sf clean retrieve --target-org dev --manifest manifest/package.xml --delete-missing
+
+# 4. Review the result like any retrieve
+git status
+```
 
 Example output:
 
@@ -76,29 +73,56 @@ Removed 2 stale file(s) from ExperienceBundle Customer_Portal1:
   force-app/main/default/experiences/Customer_Portal1/routes/oldPage.json
 ```
 
-Review the deletions with `git status` / `git diff` before committing, as with any retrieve.
+## Why stale files happen
 
-## Deleting components the org no longer has
+Folder-based components (Experience Bundles, Digital Experiences, LWC, Aura, folder static resources and the other bundle types) are a directory of files rather than a single file. When a retrieve writes one, the Salesforce CLI's source library only compares the **top level** of the component's folder with what the org returned:
 
-A retrieve never returns a component that was deleted in the org (for example an LWC someone removed), so its local copy stays. With `--delete-missing`, the command also lists the requested types in the org (Metadata API `listMetadata`) and deletes each local component of those types that the org doesn't have:
+| Local file the org no longer has | Removed by a plain retrieve? |
+| --- | --- |
+| Directly in the component folder, such as `lwc/card/old.js` | Yes |
+| In a subfolder the org no longer has | Yes, with the subfolder |
+| In a subfolder that still exists, such as `experiences/Portal/views/oldPage.json` | **No** |
 
-```bash
-sf clean retrieve --target-org dev --metadata LightningComponentBundle --delete-missing --dry-run
-sf clean retrieve --target-org dev --manifest manifest/package.xml --delete-missing
-```
+The last row is the common one. An Experience Bundle's `views/`, `routes/` and `themes/` folders always exist, so every renamed or removed page stays behind, and so do nested files in static resources and LWC or Aura subfolders.
 
-Which components are checked follows what you asked for: every local component of a type requested with a wildcard (`-m LightningComponentBundle`, `<members>*</members>`, `--source-dir`), or only the named ones (`-m ApexClass:OldHelper`).
+Whole components are worse: a retrieve never returns a component that was deleted in the org, so nothing tells you its local copy is stale.
 
-A local component that isn't in the org may be new work that hasn't been deployed yet, so it's only deleted when:
+## How it works
 
-- **every file of it is committed to git, with no changes**. A component with a new or edited file is kept and reported as kept (`keptComponents`). Outside a git repository, nothing is deleted;
-- the org **listed at least one component of its type**. An empty list is more likely a type the Metadata API can't list than every component being gone, so the type is reported as not checked (`uncheckedTypes`);
-- its type isn't **filed in folders**: reports, dashboards, documents, email templates and their folders are never checked;
-- the retrieve **didn't return it** after all.
+1. **The org's file list.** The folder-based components you asked for are retrieved into a temporary folder first, which gives the exact list of files the org has for each one.
+2. **The normal retrieve.** Everything you asked for is retrieved into your project, exactly like `sf project retrieve start` with the same `--manifest`, `--metadata` or `--source-dir`.
+3. **The cleanup.** Each local file in those components that isn't in the org's list is deleted, then any folders that leaves empty.
 
-Names are compared case-insensitively, so a difference in case never deletes anything. Use `--dry-run` first; the deletions are ordinary file deletions that `git restore` brings back.
+`--dry-run` stops after step 1 and lists what would be removed. Only the temporary retrieve runs, so your project isn't touched. The `--json` result lists every removed file as a project-relative path.
 
-## Commands
+## Components the org no longer has
+
+With `--delete-missing`, the command also lists the requested types in the org (Metadata API `listMetadata`) and deletes each local component of those types that the org doesn't have.
+
+The components it checks follow what you asked for:
+
+- a whole type (`-m LightningComponentBundle`, `<members>*</members>` in a manifest, or `--source-dir`) checks every local component of that type;
+- named components (`-m ApexClass:OldHelper`) check just those.
+
+A local component that isn't in the org might be new work that hasn't been deployed yet, so it's deleted only when all of these are true:
+
+- **Every file of it is committed to git, unchanged.** A component with a new or edited file is kept, and listed in `keptComponents` with the reason. Outside a git repository, no component is deleted.
+- **The org listed at least one component of its type.** An empty list more likely means the Metadata API can't list that type than that every component is gone, so the type is skipped and listed in `uncheckedTypes`.
+- **Its type isn't filed in folders.** Reports, dashboards, documents, email templates and their folders are never checked.
+- **The retrieve didn't return it** after all.
+
+Names are compared case-insensitively, so a difference in case never deletes anything. Run it with `--dry-run` first; deleted files are ordinary git changes that `git restore` brings back.
+
+## What it never deletes
+
+- Anything, when either retrieve fails. Components the org didn't return keep all their files.
+- Files your `.forceignore` matches.
+- Files outside a folder-based component's folder, except whole components removed with `--delete-missing`.
+- Components with uncommitted changes or files not in git, even with `--delete-missing`.
+
+Single-file metadata types (Apex classes, objects, fields and so on) can't go stale this way: a retrieve overwrites their file. They're only affected by `--delete-missing`.
+
+## CLI Command Reference
 
 <!-- commands -->
 * [`sf clean retrieve`](#sf-clean-retrieve)
@@ -158,24 +182,12 @@ EXAMPLES
 _See code: [src/commands/clean/retrieve.ts](https://github.com/mcarvin8/sf-clean-retrieve/blob/main/src/commands/clean/retrieve.ts)_
 <!-- commandsstop -->
 
-## Not covered
+## Issues
 
-- Whole components removed from the org, unless you pass `--delete-missing` (above).
-- Non-folder types: their single file is overwritten by the retrieve, so they can't go stale this way.
+Bugs or feature requests? Submit an [issue](https://github.com/mcarvin8/sf-clean-retrieve/issues).
 
-## Development
-
-```bash
-npm ci
-npm run build
-npm test                 # unit tests with coverage, type-check, lint (no org needed)
-npm run test:nuts        # runs the built plugin (no org needed)
-npm run test:nuts:org    # against a new scratch org; needs TESTKIT_AUTH_URL (a Dev Hub's sfdx auth URL)
-sf plugins link .
-```
-
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, ...): release-please uses them to open release PRs, and merging a release PR publishes to npm.
+---
 
 ## License
 
-MIT
+[MIT](LICENSE.md)
