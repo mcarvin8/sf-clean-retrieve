@@ -1,0 +1,66 @@
+# Smoke test of a published plugin: installs it into the Salesforce CLI and reruns the NUT suite
+# through the real CLI (TESTKIT_EXECUTABLE_PATH=sf) against the fixture baselines.
+# By default it installs package.json's version from npm (after a release, or by hand). The
+# preview workflow passes a pull request's pkg.pr.new build instead, so a pull request gets the
+# same checks before it's released.
+name: Smoke test (published plugin)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: What to install, such as sf-clean-retrieve@0.1.0 or a pkg.pr.new URL. Defaults to package.json's version from npm.
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      package:
+        description: What to install, such as sf-clean-retrieve@0.1.0 or a pkg.pr.new URL. Defaults to package.json's version from npm.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  published-plugin-nuts:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install Salesforce CLI and plugin
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          npm install --global @salesforce/cli
+          PACKAGE="${PACKAGE:-sf-clean-retrieve@$(node -p "require('./package.json').version")}"
+          echo "Installing $PACKAGE"
+          echo 'y' | sf plugins install --force "$PACKAGE"
+          sf version --verbose --json
+
+      - name: Use runner Salesforce CLI home in Testkit
+        shell: bash
+        run: node -e "require('fs').appendFileSync(process.env.GITHUB_ENV,
+          'TESTKIT_HOMEDIR=' + require('os').homedir() + '\n')"
+
+      - name: Run the non-unit test using the Salesforce CLI
+        run: npm run test:nuts
+        env:
+          TESTKIT_EXECUTABLE_PATH: sf
+          SF_DISABLE_TELEMETRY: true
