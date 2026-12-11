@@ -21,9 +21,10 @@ describe('clean retrieve NUTs', () => {
   });
 
   it('fails without an authorized org, before retrieving anything', () => {
-    const result = execCmd('clean retrieve --target-org nobody@example.invalid --metadata ApexClass --json', {
-      ensureExitCode: 1,
-    }).jsonOutput;
-    expect(result?.status).toBe(1);
+    // The exit code depends on where the error is raised (flag parsing exits 2 through the installed CLI), so
+    // check for a failure and the error itself rather than one exit code.
+    const result = execCmd('clean retrieve --target-org nobody@example.invalid --metadata ApexClass --json');
+    expect(result.shellOutput.code).not.toBe(0);
+    expect((result.jsonOutput as { name?: string } | undefined)?.name).toBe('NamedOrgNotFoundError');
   });
 });

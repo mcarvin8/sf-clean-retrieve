@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { resolve, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathKey } from './clean.js';
 
 /** A whole local component: its type, name, and every file it's made of. */
@@ -89,13 +90,28 @@ function inBatches<T>(items: T[], size: number): T[][] {
 }
 
 /**
+ * A path's real location: symlinks resolved (macOS temp folders are under /var -> /private/var) and Windows 8.3
+ * short names expanded, as git reports them. A path that doesn't exist keeps its name under its parent's real path.
+ */
+export function realPath(path: string): string {
+  const full = resolve(path);
+  try {
+    return realpathSync.native(full);
+  } catch {
+    const parent = dirname(full);
+    return parent === full ? full : join(realPath(parent), basename(full));
+  }
+}
+
+/**
  * Splits components into those safe to delete (every file tracked by git and unchanged) and those kept: a
  * component with an untracked or changed file may be new or in-progress work, not something the org removed.
  * Throws if `cwd` isn't in a git repository.
  */
 export function gitSafe(components: LocalComponent[], cwd: string): { safe: LocalComponent[]; kept: KeptComponent[] } {
-  const root = git(['rev-parse', '--show-toplevel'], cwd).trim();
-  const files = components.flatMap((c) => c.files);
+  // git reports paths under the repository's real location, so compare every path by its real location.
+  const root = realPath(git(['rev-parse', '--show-toplevel'], cwd).trim());
+  const files = [...new Set(components.flatMap((c) => c.files).map(realPath))];
   const tracked = new Set<string>();
   const changed = new Set<string>();
   for (const batch of inBatches(files, 200)) {
@@ -114,7 +130,7 @@ export function gitSafe(components: LocalComponent[], cwd: string): { safe: Loca
   const safe: LocalComponent[] = [];
   const kept: KeptComponent[] = [];
   for (const c of components) {
-    const keys = c.files.map(pathKey);
+    const keys = c.files.map((f) => pathKey(realPath(f)));
     if (!keys.length) kept.push({ ...c, reason: 'no files found' });
     else if (keys.some((k) => !tracked.has(k))) kept.push({ ...c, reason: 'not committed to git (new local work?)' });
     else if (keys.some((k) => changed.has(k))) kept.push({ ...c, reason: 'has uncommitted changes' });
