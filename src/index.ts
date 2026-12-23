@@ -1,1 +1,6 @@
-export type { CleanRetrieveResult } from './commands/clean/retrieve.js';
+export {
+  type CleanRetrieveEvent,
+  type CleanRetrieveOptions,
+  type CleanRetrieveResult,
+  cleanRetrieve,
+} from './core/retrieve.js';

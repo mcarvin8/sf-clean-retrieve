@@ -23,6 +23,7 @@ Retrieve Salesforce metadata without leaving stale files behind.
   - [How it works](#how-it-works)
   - [Components the org no longer has](#components-the-org-no-longer-has)
   - [What it never deletes](#what-it-never-deletes)
+  - [Use from code](#use-from-code)
   - [CLI Command Reference](#cli-command-reference)
   - [Issues](#issues)
   - [License](#license)
@@ -125,6 +126,26 @@ Names are compared case-insensitively, so a difference in case never deletes any
 - Components with uncommitted changes or files not in git, even with `--delete-missing`.
 
 Single-file metadata types (Apex classes, objects, fields and so on) can't go stale this way: a retrieve overwrites their file. They're only affected by `--delete-missing`.
+
+## Use from code
+
+The package also exports the command's logic, for tools such as editor extensions that run it without the CLI. It is ESM-only.
+
+```ts
+import { AuthInfo, Connection } from '@salesforce/core';
+import { cleanRetrieve } from 'sf-clean-retrieve';
+
+const connection = await Connection.create({ authInfo: await AuthInfo.create({ username: 'dev@example.com' }) });
+const result = await cleanRetrieve({
+  connection,
+  projectDir: '/path/to/project',
+  sourceDirs: ['force-app/main/default/lwc'],
+  dryRun: true,
+  onEvent: (e) => console.log(e.type, 'message' in e ? e.message : e.status),
+});
+```
+
+Options match the flags: `manifest`, `metadata`, `sourceDirs` (relative paths resolve against `projectDir`), `apiVersion`, `wait`, `deleteMissing` and `dryRun`. It returns the same result as `--json`. `onEvent` receives `retrieveStart`/`retrieveEnd` around each retrieve, `warning`s, and the report's `info` lines. If a retrieve fails it throws an `SfError` and removes nothing.
 
 ## CLI Command Reference
 
