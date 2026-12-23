@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/mcarvin8/sf-clean-retrieve/compare/v0.1.0...v0.2.0) (2026-12-23)
+
+
+### Features
+
+* export cleanRetrieve() for use without the CLI ([#6](https://github.com/mcarvin8/sf-clean-retrieve/issues/6)) ([65823af](https://github.com/mcarvin8/sf-clean-retrieve/commit/65823afa3564c79fcccec8d2e3524c8806098998))
+
 ## [0.1.0](https://github.com/mcarvin8/sf-clean-retrieve/compare/v0.0.1...v0.1.0) (2026-12-11)
 
 
