@@ -3,6 +3,7 @@
 [![NPM](https://img.shields.io/npm/v/sf-clean-retrieve.svg?label=sf-clean-retrieve)](https://www.npmjs.com/package/sf-clean-retrieve)
 [![Downloads/week](https://img.shields.io/npm/dw/sf-clean-retrieve.svg)](https://npmjs.org/package/sf-clean-retrieve)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://raw.githubusercontent.com/mcarvin8/sf-clean-retrieve/refs/heads/main/LICENSE.md)
+[![VS Code Extension](https://img.shields.io/github/v/release/mcarvin8/sf-clean-retrieve-vscode?label=VS%20Code%20Extension)](https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-clean-retrieve-vscode)
 [![codecov](https://codecov.io/gh/mcarvin8/sf-clean-retrieve/graph/badge.svg)](https://codecov.io/gh/mcarvin8/sf-clean-retrieve)
 [![Mutation testing badge](https://img.shields.io/endpoint?style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fmcarvin8%2Fsf-clean-retrieve%2Fmain)](https://dashboard.stryker-mutator.io/reports/github.com/mcarvin8/sf-clean-retrieve/main)
 
@@ -48,7 +49,7 @@ The plugin isn't signed, so `sf plugins install` asks you to confirm. To skip th
 
 ## VS Code extension
 
-Prefer to work in the editor? [SF Clean Retrieve for VS Code](https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-clean-retrieve-vscode) runs `sf clean retrieve` against your default org from the Command Palette. Install this plugin first; the extension calls it.
+Prefer to work in the editor? [SF Clean Retrieve for VS Code](https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-clean-retrieve-vscode) runs `sf clean retrieve` against your default org from the Command Palette. You don't need to install the plugin separately to use the VS Code extension, it's bundled with it.
 
 ## Quick start
 
